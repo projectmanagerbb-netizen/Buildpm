@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BuildPM">
+<meta name="theme-color" content="#F2F2F7">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.svg">
+<title>BuildPM — Строительный Проектный Менеджмент</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@300;400;500;600;700&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F2F2F7;
+    --bg2: #FFFFFF;
+    --card: #FFFFFF;
+    --card-border: rgba(0,0,0,0.08);
+    --accent: #1D6AF5;
+    --accent2: #7C3AED;
+    --accent3: #059669;
+    --accent4: #D97706;
+    --text: #1C1C1E;
+    --text2: #6B7280;
+    --text3: #9CA3AF;
+    --radius: 20px;
+    --radius-sm: 12px;
+    --font: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- SPLASH SCREEN ---- */
+  #splash {
+    position: fixed; inset: 0; z-index: 9999;
+    background: #F2F2F7;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 20px;
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  #splash.hide { opacity: 0; transform: scale(1.04); pointer-events: none; }
+  .splash-icon {
+    width: 96px; height: 96px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 24px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 44px;
+    box-shadow: 0 20px 60px rgba(79,142,247,0.4);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{box-shadow:0 20px 60px rgba(79,142,247,0.4)} 50%{box-shadow:0 20px 80px rgba(79,142,247,0.7)} }
+  .splash-title { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+  .splash-sub { font-size: 14px; color: var(--text2); }
+  .splash-bar { width: 180px; height: 3px; background: var(--card-border); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .splash-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 4px; animation: load 2s ease forwards; }
+  @keyframes load { from{width:0%} to{width:100%} }
+
+  /* ---- LAYOUT ---- */
+  #app { display: none; flex-direction: column; min-height: 100vh; }
+  #app.show { display: flex; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 100;
+    padding: calc(var(--safe-top) + 16px) 20px 16px;
+    background: rgba(242,242,247,0.92);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-bottom: 1px solid var(--card-border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar-logo { display: flex; align-items: center; gap: 10px; }
+  .topbar-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .topbar-title { font-size: 17px; font-weight: 600; }
+  .topbar-right { display: flex; gap: 8px; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 10px; background: white; border: 1px solid var(--card-border); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; transition: background 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.07); }
+  .icon-btn:hover { background: #E5E7EB; }
+
+  .content { flex: 1; padding: 0 0 100px; overflow-y: auto; }
+
+  /* ---- BOTTOM NAV ---- */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+    padding: 10px 8px calc(var(--safe-bottom) + 10px);
+    background: rgba(242,242,247,0.95);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-top: 1px solid var(--card-border);
+    display: flex; justify-content: space-around;
+  }
+  .nav-item { display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; padding: 6px 12px; border-radius: 12px; transition: all 0.2s; flex: 1; }
+  .nav-item:hover { background: #E5E7EB; }
+  .nav-item.active .nav-icon { color: var(--accent); }
+  .nav-item.active .nav-label { color: var(--accent); }
+  .nav-icon { font-size: 22px; transition: transform 0.2s; }
+  .nav-item.active .nav-icon { transform: scale(1.1); }
+  .nav-label { font-size: 10px; color: var(--text2); font-weight: 500; letter-spacing: 0.2px; }
+
+  /* ---- PAGES ---- */
+  .page { display: none; padding: 20px; animation: fadeIn 0.3s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ---- CARDS ---- */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+  }
+  .card-sm { padding: 14px 16px; border-radius: var(--radius-sm); }
+
+  /* ---- PROGRESS RING ---- */
+  .progress-ring { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+  .progress-ring svg { transform: rotate(-90deg); }
+  .progress-ring-label { position: absolute; font-size: 18px; font-weight: 700; }
+
+  /* ---- HERO CARD ---- */
+  .hero-card {
+    background: linear-gradient(135deg, #1D6AF5, #7C3AED);
+    border: none;
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+    color: white;
+  }
+  .hero-card .hero-greeting { color: rgba(255,255,255,0.75); }
+  .hero-card .hero-stat-label { color: rgba(255,255,255,0.7); }
+  .hero-card::before {
+    content: ''; position: absolute; top: -50%; right: -30%;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(79,142,247,0.1) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-greeting { font-size: 13px; color: var(--text2); margin-bottom: 4px; }
+  .hero-title { font-size: 22px; font-weight: 700; margin-bottom: 12px; line-height: 1.3; }
+  .hero-stats { display: flex; gap: 20px; }
+  .hero-stat-val { font-size: 24px; font-weight: 700; }
+  .hero-stat-label { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  /* ---- STREAK ---- */
+  .streak-row { display: flex; gap: 6px; margin: 12px 0; }
+  .streak-dot { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; }
+  .streak-dot.done { background: linear-gradient(135deg, var(--accent3), #059669); }
+  .streak-dot.today { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  .streak-dot.empty { background: #E5E7EB; color: var(--text3); }
+
+  /* ---- SECTION HEADER ---- */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .section-title { font-size: 17px; font-weight: 600; }
+  .section-link { font-size: 13px; color: var(--accent); cursor: pointer; }
+
+  /* ---- MODULE CARDS ---- */
+  .module-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .module-card {
+    background: white;
+    border: 1.5px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .module-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 4px 12px rgba(29,106,245,0.12); }
+  .module-card.active-module { border-color: var(--accent); background: rgba(79,142,247,0.08); }
+  .module-emoji { font-size: 28px; margin-bottom: 10px; display: block; }
+  .module-name { font-size: 13px; font-weight: 600; margin-bottom: 4px; line-height: 1.3; }
+  .module-week { font-size: 11px; color: var(--text2); margin-bottom: 10px; }
+  .module-progress { height: 3px; background: #E5E7EB; border-radius: 4px; overflow: hidden; }
+  .module-progress-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+
+  /* ---- LESSON ROW ---- */
+  .lesson-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .lesson-row:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgba(29,106,245,0.12); }
+  .lesson-type-badge { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+  .badge-video { background: rgba(251,146,60,0.15); }
+  .badge-audio { background: rgba(167,139,250,0.15); }
+  .badge-read { background: rgba(79,142,247,0.15); }
+  .badge-infographic { background: rgba(52,211,153,0.15); }
+  .lesson-info { flex: 1; }
+  .lesson-title { font-size: 14px; font-weight: 500; margin-bottom: 3px; }
+  .lesson-meta { font-size: 11px; color: var(--text2); }
+  .lesson-status { font-size: 18px; }
+
+  /* ---- QUIZ ---- */
+  .quiz-question { font-size: 16px; font-weight: 500; line-height: 1.5; margin-bottom: 20px; }
+  .quiz-option {
+    padding: 14px 16px;
+    background: var(--card);
+    border: 1.5px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 14px;
+    line-height: 1.4;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .quiz-option:hover { border-color: var(--accent); background: rgba(29,106,245,0.04); }
+  .quiz-option.correct { border-color: var(--accent3); background: rgba(52,211,153,0.1); }
+  .quiz-option.wrong { border-color: #F87171; background: rgba(248,113,113,0.1); }
+  .quiz-option.selected { border-color: var(--accent); background: rgba(79,142,247,0.1); }
+
+  /* ---- CHAT AI ---- */
+  .chat-messages { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; min-height: 300px; }
+  .msg { max-width: 85%; padding: 12px 16px; border-radius: 18px; font-size: 14px; line-height: 1.5; }
+  .msg.ai { background: #EBEBF0; border: none; align-self: flex-start; border-bottom-left-radius: 6px; color: var(--text); }
+  .msg.user { background: linear-gradient(135deg, var(--accent), #3B82F6); align-self: flex-end; border-bottom-right-radius: 6px; }
+  .msg.typing { display: flex; align-items: center; gap: 4px; padding: 14px 18px; }
+  .dot-typing { width: 6px; height: 6px; border-radius: 50%; background: var(--text2); animation: blink 1.2s infinite; }
+  .dot-typing:nth-child(2) { animation-delay: 0.2s; }
+  .dot-typing:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%,80%,100%{opacity:0.3} 40%{opacity:1} }
+  .chat-input-row { display: flex; gap: 10px; }
+  .chat-input {
+    flex: 1; padding: 12px 16px;
+    background: #EBEBF0; border: 1.5px solid transparent;
+    border-radius: 14px; color: var(--text); font-family: var(--font); font-size: 14px;
+    outline: none; resize: none;
+    transition: border-color 0.2s;
+  }
+  .chat-input:focus { border-color: var(--accent); background: white; }
+  .chat-input::placeholder { color: var(--text3); }
+  .send-btn {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; transition: transform 0.2s, opacity 0.2s;
+    flex-shrink: 0;
+  }
+  .send-btn:hover { transform: scale(1.05); }
+  .send-btn:disabled { opacity: 0.5; }
+
+  /* ---- PILL TABS ---- */
+  .pill-tabs { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+  .pill-tabs::-webkit-scrollbar { display: none; }
+  .pill { padding: 7px 14px; border-radius: 20px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; border: 1.5px solid var(--card-border); background: white; color: var(--text2); transition: all 0.2s; }
+  .pill.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+  /* ---- LIBRARY ---- */
+  .book-card {
+    display: flex; gap: 14px; padding: 16px;
+    background: white; border: 1px solid var(--card-border); border-radius: var(--radius-sm);
+    margin-bottom: 12px; cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .book-card:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgba(29,106,245,0.1); }
+  .book-cover { width: 52px; height: 72px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; background: #F0F0F5; border: 1px solid var(--card-border); }
+  .book-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; line-height: 1.3; }
+  .book-author { font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+  .book-tag { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; }
+
+  /* ---- SCHEDULE ---- */
+  .week-card {
+    background: white; border: 1px solid var(--card-border);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .week-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .week-num { font-size: 13px; font-weight: 600; color: var(--accent); }
+  .week-title { font-size: 15px; font-weight: 600; }
+  .week-days { display: flex; flex-direction: column; gap: 8px; }
+  .day-row { display: flex; align-items: flex-start; gap: 10px; }
+  .day-label { width: 32px; font-size: 11px; color: var(--text2); padding-top: 2px; flex-shrink: 0; }
+  .day-tasks { flex: 1; }
+  .day-task { font-size: 12px; color: var(--text); padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  .day-task:last-child { border-bottom: none; }
+
+  /* ---- DAILY CHECK ---- */
+  .check-question { font-size: 15px; font-weight: 500; margin-bottom: 12px; }
+  .scale-row { display: flex; gap: 8px; justify-content: space-between; margin-bottom: 20px; }
+  .scale-btn {
+    flex: 1; height: 44px; border-radius: 12px;
+    background: white; border: 1.5px solid var(--card-border);
+    color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .scale-btn:hover, .scale-btn.selected { background: var(--accent); border-color: var(--accent); color: white; }
+
+  /* ---- BADGES ---- */
+  .badge-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .achievement { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .achievement-icon { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+  .achievement-icon.unlocked { background: linear-gradient(135deg, rgba(79,142,247,0.2), rgba(167,139,250,0.2)); border: 1px solid rgba(79,142,247,0.3); }
+  .achievement-icon.locked { background: var(--card); border: 1px solid var(--card-border); filter: grayscale(1); opacity: 0.4; }
+  .achievement-name { font-size: 10px; color: var(--text2); text-align: center; font-weight: 500; }
+
+  /* ---- INFOGRAPHIC CARD ---- */
+  .info-card {
+    background: linear-gradient(135deg, rgba(5,150,105,0.07), rgba(29,106,245,0.07));
+    border: 1px solid rgba(5,150,105,0.2);
+    border-radius: var(--radius); padding: 20px; margin-bottom: 12px;
+  }
+  .info-title { font-size: 14px; font-weight: 600; color: var(--accent3); margin-bottom: 12px; }
+  .info-flow { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .info-flow::-webkit-scrollbar { display: none; }
+  .info-step { background: white; border: 1px solid var(--card-border); border-radius: 10px; padding: 10px 12px; text-align: center; min-width: 80px; flex-shrink: 0; }
+  .info-step-num { font-size: 10px; color: var(--text2); margin-bottom: 4px; }
+  .info-step-label { font-size: 12px; font-weight: 600; line-height: 1.3; }
+  .info-arrow { color: var(--text3); font-size: 14px; flex-shrink: 0; }
+
+  /* ---- BUTTONS ---- */
+  .btn {
+    padding: 14px 24px; border-radius: 14px; border: none; cursor: pointer;
+    font-family: var(--font); font-size: 15px; font-weight: 600; transition: all 0.2s;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(79,142,247,0.35); }
+  .btn-secondary { background: white; border: 1.5px solid var(--card-border); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.07); }
+  .btn-full { width: 100%; justify-content: center; }
+
+  /* ---- SCROLLBAR ---- */
+  ::-webkit-scrollbar { width: 0; }
+
+  /* ---- MODAL ---- */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); z-index: 500; display: none; align-items: flex-end; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #F2F2F7; border-radius: 24px 24px 0 0; border: 1px solid var(--card-border); padding: 24px; width: 100%; max-height: 80vh; overflow-y: auto; animation: slideUp 0.3s ease; }
+  @keyframes slideUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+  .modal-handle { width: 36px; height: 4px; background: #D1D1D6; border-radius: 2px; margin: 0 auto 20px; }
+  .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+
+  /* chips */
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 500; }
+  .chip-blue { background: rgba(79,142,247,0.15); color: var(--accent); }
+  .chip-green { background: rgba(52,211,153,0.15); color: var(--accent3); }
+  .chip-purple { background: rgba(167,139,250,0.15); color: var(--accent2); }
+  .chip-orange { background: rgba(251,146,60,0.15); color: var(--accent4); }
+
+  /* misc */
+  .divider { height: 1px; background: #E5E7EB; margin: 16px 0; }
+  .text-sm { font-size: 13px; color: var(--text2); line-height: 1.5; }
+  .text-xs { font-size: 11px; color: var(--text3); }
+  .fw6 { font-weight: 600; }
+  .mt8 { margin-top: 8px; }
+  .mt16 { margin-top: 16px; }
+  .mb16 { margin-bottom: 16px; }
+  .flex { display: flex; }
+  .items-center { align-items: center; }
+  .gap8 { gap: 8px; }
+  .gap4 { gap: 4px; }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-icon">🏗️</div>
+  <div class="splash-title">BuildPM</div>
+  <div class="splash-sub">Строительный Проектный Менеджмент</div>
+  <div class="splash-bar"><div class="splash-fill"></div></div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-logo">
+      <div class="topbar-icon">🏗️</div>
+      <span class="topbar-title">BuildPM</span>
+    </div>
+    <div class="topbar-right">
+      <div class="icon-btn" onclick="openModal('dailyCheck')">📋</div>
+      <div class="icon-btn" onclick="openModal('profile')">👤</div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- === HOME === -->
+    <div class="page active" id="page-home">
+      <div class="hero-card">
+        <div class="hero-greeting" id="greeting">Доброе утро</div>
+        <div class="hero-title">Готов строить<br>знания сегодня? 💪</div>
+        <div class="hero-stats">
+          <div>
+            <div class="hero-stat-val" style="color:var(--accent)">День 1</div>
+            <div class="hero-stat-label">из 90</div>
+          </div>
+          <div>
+            <div class="hero-stat-val" style="color:var(--accent3)">0%</div>
+            <div class="hero-stat-label">завершено</div>
+          </div>
+          <div>
+            <div class="hero-stat-val" style="color:var(--accent2)">🔥 0</div>
+            <div class="hero-stat-label">дней подряд</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Streak week -->
+      <div class="card card-sm mb16">
+        <div class="text-sm fw6 mb8">📅 Активность этой недели</div>
+        <div class="streak-row" id="streakRow"></div>
+      </div>
+
+      <!-- Сегодня -->
+      <div class="section-header">
+        <div class="section-title">📚 Сегодня</div>
+        <div class="section-link" onclick="switchPage('schedule')">График →</div>
+      </div>
+
+      <div class="lesson-row" onclick="openLessonModal('intro1')">
+        <div class="lesson-type-badge badge-video">🎬</div>
+        <div class="lesson-info">
+          <div class="lesson-title">Введение в строительный PM</div>
+          <div class="lesson-meta">Видеоурок · 18 мин · Модуль 1</div>
+        </div>
+        <div class="lesson-status">▶️</div>
+      </div>
+
+      <div class="lesson-row" onclick="openLessonModal('intro2')">
+        <div class="lesson-type-badge badge-read">📖</div>
+        <div class="lesson-info">
+          <div class="lesson-title">Роль PM в строительстве</div>
+          <div class="lesson-meta">Статья · 12 мин · Модуль 1</div>
+        </div>
+        <div class="lesson-status">📄</div>
+      </div>
+
+      <div class="lesson-row" onclick="openLessonModal('intro3')">
+        <div class="lesson-type-badge badge-infographic">🗺️</div>
+        <div class="lesson-info">
+          <div class="lesson-title">Жизненный цикл проекта</div>
+          <div class="lesson-meta">Инфографика · 5 мин · Модуль 1</div>
+        </div>
+        <div class="lesson-status">🖼️</div>
+      </div>
+
+      <!-- Инфографика -->
+      <div class="section-header mt16">
+        <div class="section-title">📊 Ключевые концепции</div>
+      </div>
+      <div class="info-card">
+        <div class="info-title">🔄 Фазы строительного проекта</div>
+        <div class="info-flow">
+          <div class="info-step"><div class="info-step-num">01</div><div class="info-step-label">Инициация</div></div>
+          <div class="info-arrow">→</div>
+          <div class="info-step"><div class="info-step-num">02</div><div class="info-step-label">Планиро-вание</div></div>
+          <div class="info-arrow">→</div>
+          <div class="info-step"><div class="info-step-num">03</div><div class="info-step-label">Исполне-ние</div></div>
+          <div class="info-arrow">→</div>
+          <div class="info-step"><div class="info-step-num">04</div><div class="info-step-label">Монито-ринг</div></div>
+          <div class="info-arrow">→</div>
+          <div class="info-step"><div class="info-step-num">05</div><div class="info-step-label">Закрытие</div></div>
+        </div>
+      </div>
+
+      <!-- Достижения -->
+      <div class="section-header">
+        <div class="section-title">🏅 Достижения</div>
+        <div class="section-link" onclick="openModal('achievements')">Все →</div>
+      </div>
+      <div class="card">
+        <div class="badge-grid">
+          <div class="achievement">
+            <div class="achievement-icon unlocked">🚀</div>
+            <div class="achievement-name">Старт!</div>
+          </div>
+          <div class="achievement">
+            <div class="achievement-icon locked">🔥</div>
+            <div class="achievement-name">7 дней</div>
+          </div>
+          <div class="achievement">
+            <div class="achievement-icon locked">📐</div>
+            <div class="achievement-name">Архитектор</div>
+          </div>
+          <div class="achievement">
+            <div class="achievement-icon locked">🏆</div>
+            <div class="achievement-name">Мастер PM</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- === MODULES === -->
+    <div class="page" id="page-modules">
+      <div class="section-title mb16">📦 Все модули</div>
+
+      <div class="pill-tabs" id="modulePills">
+        <div class="pill active" onclick="filterModules('all', this)">Все</div>
+        <div class="pill" onclick="filterModules('1', this)">Мес. 1</div>
+        <div class="pill" onclick="filterModules('2', this)">Мес. 2</div>
+        <div class="pill" onclick="filterModules('3', this)">Мес. 3</div>
+      </div>
+
+      <div class="module-grid" id="moduleGrid"></div>
+
+      <div class="section-header">
+        <div class="section-title">🎬 Форматы обучения</div>
+      </div>
+      <div class="lesson-row">
+        <div class="lesson-type-badge badge-video">🎬</div>
+        <div class="lesson-info">
+          <div class="lesson-title">Видеоуроки</div>
+          <div class="lesson-meta">YouTube, Coursera, Udemy • 18–45 мин</div>
+        </div>
+        <div class="chip chip-orange">45 уроков</div>
+      </div>
+      <div class="lesson-row">
+        <div class="lesson-type-badge badge-audio">🎙️</div>
+        <div class="lesson-info">
+          <div class="lesson-title">Подкасты и аудиоуроки</div>
+          <div class="lesson-meta">Spotify, Apple Podcasts • 20–40 мин</div>
+        </div>
+        <div class="chip chip-purple">30 эп.</div>
+      </div>
+      <div class="lesson-row">
+        <div class="lesson-type-badge badge-read">📖</div>
+        <div class="lesson-info">
+          <div class="lesson-title">Статьи и чтение</div>
+          <div class="lesson-meta">PMI, PMBOK, блоги • 10–20 мин</div>
+        </div>
+        <div class="chip chip-blue">60 ст.</div>
+      </div>
+      <div class="lesson-row">
+        <div class="lesson-type-badge badge-infographic">🗺️</div>
+        <div class="lesson-info">
+          <div class="lesson-title">Инфографики</div>
+          <div class="lesson-meta">Визуальные концепции • 5 мин</div>
+        </div>
+        <div class="chip chip-green">25 шт.</div>
+      </div>
+    </div>
+
+    <!-- === SCHEDULE === -->
+    <div class="page" id="page-schedule">
+      <div class="section-title mb16">📅 3-месячный план</div>
+
+      <div class="pill-tabs">
+        <div class="pill active">Месяц 1</div>
+        <div class="pill" onclick="this.parentElement.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));this.classList.add('active')">Месяц 2</div>
+        <div class="pill" onclick="this.parentElement.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));this.classList.add('active')">Месяц 3</div>
+      </div>
+
+      <div id="scheduleContent"></div>
+    </div>
+
+    <!-- === QUIZ === -->
+    <div class="page" id="page-quiz">
+      <div class="section-title mb16">🧠 Тесты и опросы</div>
+
+      <div class="pill-tabs" id="quizPills">
+        <div class="pill active" onclick="switchQuizTab('daily', this)">📋 Ежедневный</div>
+        <div class="pill" onclick="switchQuizTab('module', this)">📦 По модулям</div>
+        <div class="pill" onclick="switchQuizTab('final', this)">🏆 Итоговый</div>
+      </div>
+
+      <div id="quizContent"></div>
+    </div>
+
+    <!-- === LIBRARY === -->
+    <div class="page" id="page-library">
+      <div class="section-title mb16">📚 Библиотека</div>
+
+      <div class="pill-tabs">
+        <div class="pill active">Книги</div>
+        <div class="pill" onclick="this.parentElement.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));this.classList.add('active')">Подкасты</div>
+        <div class="pill" onclick="this.parentElement.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));this.classList.add('active')">Курсы</div>
+        <div class="pill" onclick="this.parentElement.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));this.classList.add('active')">Стандарты</div>
+      </div>
+
+      <div id="libraryContent"></div>
+    </div>
+
+    <!-- === AI CHAT === -->
+    <div class="page" id="page-ai">
+      <div class="section-title mb8">🤖 AI Ментор</div>
+      <div class="text-sm mb16">Эксперт по строительному PM — задавайте любые вопросы</div>
+
+      <div class="card" style="padding:14px;margin-bottom:12px">
+        <div class="flex items-center gap8">
+          <div style="width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">🧱</div>
+          <div>
+            <div style="font-size:14px;font-weight:600">BuildPM Ментор</div>
+            <div class="text-xs">15+ лет опыта в строительном PM · Онлайн</div>
+          </div>
+          <div style="margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent3)"></div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:16px">
+        <div id="chatMessages" class="chat-messages"></div>
+        <div class="divider"></div>
+        <div style="margin-bottom:10px">
+          <div class="text-xs mb8" style="color:var(--text2)">Быстрые вопросы:</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px" id="quickQuestions"></div>
+        </div>
+        <div class="chat-input-row">
+          <textarea class="chat-input" id="chatInput" rows="1" placeholder="Спросите о строительном PM..." oninput="autoResize(this)"></textarea>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end .content -->
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav">
+    <div class="nav-item active" onclick="switchPage('home')">
+      <div class="nav-icon">🏠</div>
+      <div class="nav-label">Главная</div>
+    </div>
+    <div class="nav-item" onclick="switchPage('modules')">
+      <div class="nav-icon">📦</div>
+      <div class="nav-label">Модули</div>
+    </div>
+    <div class="nav-item" onclick="switchPage('schedule')">
+      <div class="nav-icon">📅</div>
+      <div class="nav-label">График</div>
+    </div>
+    <div class="nav-item" onclick="switchPage('quiz')">
+      <div class="nav-icon">🧠</div>
+      <div class="nav-label">Тесты</div>
+    </div>
+    <div class="nav-item" onclick="switchPage('library')">
+      <div class="nav-icon">📚</div>
+      <div class="nav-label">Библиотека</div>
+    </div>
+    <div class="nav-item" onclick="switchPage('ai')">
+      <div class="nav-icon">🤖</div>
+      <div class="nav-label">ИИ Ментор</div>
+    </div>
+  </div>
+</div><!-- end #app -->
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-dailyCheck" onclick="closeModalOut(event,'dailyCheck')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📋 Ежедневный чек-ин</div>
+    <div id="dailyCheckContent"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-profile" onclick="closeModalOut(event,'profile')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">👤 Профиль</div>
+    <div id="profileContent"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-achievements" onclick="closeModalOut(event,'achievements')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">🏅 Все достижения</div>
+    <div id="achievementsContent"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-lesson" onclick="closeModalOut(event,'lesson')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div id="lessonContent"></div>
+  </div>
+</div>
+
+<script>
+// ========== DATA ==========
+
+const MODULES = [
+  { id:1, emoji:'📐', name:'Основы строительного PM', week:'Нед. 1–2', month:1, color:'#4F8EF7', progress:0 },
+  { id:2, emoji:'📋', name:'Документация и BIM', week:'Нед. 3–4', month:1, color:'#A78BFA', progress:0 },
+  { id:3, emoji:'⏱️', name:'Планирование времени', week:'Нед. 5–6', month:2, color:'#34D399', progress:0 },
+  { id:4, emoji:'💰', name:'Управление бюджетом', week:'Нед. 7–8', month:2, color:'#FB923C', progress:0 },
+  { id:5, emoji:'⚠️', name:'Управление рисками', week:'Нед. 9–10', month:2, color:'#F87171', progress:0 },
+  { id:6, emoji:'👥', name:'Команда и подрядчики', week:'Нед. 11–12', month:3, color:'#FBBF24', progress:0 },
+  { id:7, emoji:'📊', name:'Мониторинг и отчётность', week:'Нед. 11–12', month:3, color:'#60A5FA', progress:0 },
+  { id:8, emoji:'🏛️', name:'Нормативы и HSE', week:'Нед. 1–12', month:1, color:'#C084FC', progress:0 },
+];
+
+const SCHEDULE = {
+  1: [
+    { week:'1–2', title:'Основы строительного PM', days:[
+      { label:'Пн', tasks:['🎬 Видео: Что такое проектный менеджмент в строительстве', '📖 Читать: PMBOK Глава 1'] },
+      { label:'Вт', tasks:['🎙️ Подкаст: The Construction PM Podcast Ep.1', '🗺️ Инфографика: 5 фаз проекта'] },
+      { label:'Ср', tasks:['🎬 Видео: Роли и ответственности PM', '📖 Читать: Контракты в строительстве (введение)'] },
+      { label:'Чт', tasks:['🎙️ Аудио: История строительного PM', '✍️ Тест по теме «Основы»'] },
+      { label:'Пт', tasks:['🎬 Видео: Разбор реального кейса', '📖 Читать: PMBOK Глава 2', '📋 Чек-ин недели'] },
+    ]},
+    { week:'3–4', title:'Документация и BIM', days:[
+      { label:'Пн', tasks:['🎬 Видео: BIM — что это и зачем', '📖 Статья: Виды проектной документации'] },
+      { label:'Вт', tasks:['🎙️ Подкаст: BIM в России и мире', '🗺️ Инфографика: Структура проектной документации'] },
+      { label:'Ср', tasks:['🎬 Видео: Autodesk Construction Cloud overview', '✍️ Практика: составить WBS'] },
+      { label:'Чт', tasks:['📖 Читать: Техническое задание (ТЗ)', '🎙️ Аудио: Управление чертежами'] },
+      { label:'Пт', tasks:['🎬 Видео: Разбор RFI и submittal процессов', '✍️ Тест «BIM и документация»'] },
+    ]},
+  ],
+  2: [
+    { week:'5–6', title:'Планирование времени', days:[
+      { label:'Пн', tasks:['🎬 Видео: Диаграмма Ганта для строительства', '📖 Читать: CPM и PERT методы'] },
+      { label:'Вт', tasks:['🎙️ Подкаст: Delay Claims — как избежать', '🗺️ Инфографика: Critical Path Method'] },
+      { label:'Ср', tasks:['🎬 Видео: Primavera P6 основы', '✍️ Практика: построить простой график'] },
+      { label:'Чт', tasks:['📖 Читать: Look-ahead planning', '🎙️ Аудио: Lean Construction принципы'] },
+      { label:'Пт', tasks:['🎬 Видео: Разбор реального проекта (задержки)', '✍️ Тест «Тайм-менеджмент»'] },
+    ]},
+    { week:'7–8', title:'Управление бюджетом', days:[
+      { label:'Пн', tasks:['🎬 Видео: Бюджетирование строительного проекта', '📖 Читать: ЛСР и смета (основы)'] },
+      { label:'Вт', tasks:['🎙️ Подкаст: Cost Control in Construction', '🗺️ Инфографика: Earned Value Management'] },
+      { label:'Ср', tasks:['🎬 Видео: Earned Value Analysis', '✍️ Практика: рассчитать EVM показатели'] },
+      { label:'Чт', tasks:['📖 Читать: Change Orders и их влияние на бюджет', '🎙️ Аудио: Value Engineering'] },
+      { label:'Пт', tasks:['🎬 Видео: Кейс: перерасход бюджета на $10M', '✍️ Тест «Бюджет и стоимость»'] },
+    ]},
+  ],
+  3: [
+    { week:'9–10', title:'Риски и HSE', days:[
+      { label:'Пн', tasks:['🎬 Видео: Risk Management в строительстве', '📖 Читать: ISO 31000 основы'] },
+      { label:'Вт', tasks:['🎙️ Подкаст: Safety Leadership', '🗺️ Инфографика: Risk Matrix 5x5'] },
+      { label:'Ср', tasks:['🎬 Видео: HSE план и безопасность на объекте', '✍️ Практика: составить Risk Register'] },
+      { label:'Чт', tasks:['📖 Читать: OSHA / Российские нормативы', '🎙️ Аудио: Accident investigation'] },
+      { label:'Пт', tasks:['🎬 Видео: Реальный инцидент — разбор', '✍️ Тест «Риски и безопасность»'] },
+    ]},
+    { week:'11–12', title:'Финальные навыки', days:[
+      { label:'Пн', tasks:['🎬 Видео: Управление командой и подрядчиками', '📖 Читать: Communication Plan'] },
+      { label:'Вт', tasks:['🎙️ Подкаст: Stakeholder Management', '🗺️ Инфографика: RACI Matrix'] },
+      { label:'Ср', tasks:['🎬 Видео: Project Closeout и сдача объекта', '✍️ Симуляция: финальный кейс'] },
+      { label:'Чт', tasks:['📖 Читать: Lessons Learned', '🎙️ Аудио: Карьера в строительном PM'] },
+      { label:'Пт', tasks:['🏆 Итоговый тест по всем модулям', '📋 Итоговый чек-ин курса'] },
+    ]},
+  ],
+};
+
+const BOOKS = [
+  { emoji:'📘', title:'PMBOK Guide', author:'Project Management Institute', tag:'Стандарт', tagClass:'chip-blue', desc:'Главный международный стандарт управления проектами' },
+  { emoji:'🏗️', title:'Construction Project Management', author:'Gould & Joyce', tag:'Учебник', tagClass:'chip-green', desc:'Классический учебник для строительных PM' },
+  { emoji:'📊', title:'Primavera P6 EPPM', author:'Paul E. Harris', tag:'Инструмент', tagClass:'chip-orange', desc:'Полное руководство по Primavera P6' },
+  { emoji:'⚠️', title:'Construction Risk Management', author:'Smith, Merna, Jobling', tag:'Риски', tagClass:'chip-purple', desc:'Управление рисками в строительных проектах' },
+  { emoji:'💰', title:'Cost Engineering Handbook', author:'AACE International', tag:'Стоимость', tagClass:'chip-orange', desc:'Профессиональное ценообразование и контроль затрат' },
+  { emoji:'🔧', title:'Lean Construction', author:'Koskela et al.', tag:'Lean', tagClass:'chip-green', desc:'Принципы Lean применительно к строительству' },
+  { emoji:'📋', title:'Contracts in Construction', author:'Brian Greenhalgh', tag:'Контракты', tagClass:'chip-blue', desc:'Виды контрактов: EPC, FIDIC, NEC, GMP' },
+  { emoji:'🏛️', title:'BIM Handbook', author:'Eastman, Teicholz', tag:'BIM', tagClass:'chip-purple', desc:'Building Information Modeling — полное руководство' },
+];
+
+const QUIZZES = {
+  daily: [
+    { q:'Что такое критический путь (Critical Path) в строительном проекте?', opts:['Самый длинный путь задач, определяющий минимальную продолжительность', 'Путь с наибольшим бюджетом', 'Маршрут для техники на объекте', 'Путь с наибольшими рисками'], correct:0, exp:'Critical Path — последовательность задач, суммарная длительность которых определяет минимально возможный срок завершения проекта. Любая задержка на критическом пути откладывает весь проект.' },
+    { q:'Что обозначает термин EPC-контракт в строительстве?', opts:['Emergency Planning Committee', 'Engineering, Procurement, Construction', 'Environmental Protection Code', 'Equipment Performance Certificate'], correct:1, exp:'EPC (Engineering, Procurement, Construction) — тип контракта, при котором подрядчик берёт на себя полный цикл: проектирование, закупки и строительство. Широко используется в нефтегазовых и промышленных проектах.' },
+    { q:'Что такое Work Breakdown Structure (WBS)?', opts:['Иерархическое разбиение проекта на управляемые элементы', 'Бюджетный отчёт по работам', 'График работы сотрудников', 'Список субподрядчиков'], correct:0, exp:'WBS — иерархическая структура, разбивающая весь проект на компоненты и пакеты работ. Является основой для планирования, оценки стоимости и назначения ответственных.' },
+  ],
+  module: [
+    { q:'Что такое Float (резерв времени) в сетевом графике?', opts:['Максимальное количество ресурсов', 'Время, на которое задачу можно задержать без сдвига проекта', 'Процент выполненных работ', 'Финансовый резерв проекта'], correct:1, exp:'Float — разница между поздним и ранним сроком начала задачи. Задачи с нулевым float находятся на критическом пути.' },
+    { q:'Что означает Earned Value (EV) в методе освоенного объёма?', opts:['Фактические затраты на дату', 'Плановая стоимость выполненного объёма работ', 'Прибыль подрядчика', 'Оставшийся бюджет'], correct:1, exp:'Earned Value = BAC × % выполнения. Показывает стоимость реально выполненного объёма работ и используется для расчёта CPI и SPI.' },
+  ],
+  final: [
+    { q:'Что такое FIDIC Red Book?', opts:['Технический стандарт бетонных работ', 'Международная форма контракта для строительства (подрядчик проектирует)', 'Руководство по пожарной безопасности', 'Справочник по материалам'], correct:1, exp:'FIDIC Red Book (Conditions of Contract for Construction) — стандартная форма контракта для строительных работ, где проектирование выполняется заказчиком.' },
+  ],
+};
+
+const AI_SYSTEM = `Ты — BuildPM Ментор, опытный эксперт в строительном проектном менеджменте с 15+ годами практики. 
+
+Твои знания:
+- Управление строительными проектами (PM методологии: PMBOK, PRINCE2, Agile)
+- Контракты: EPC, FIDIC, NEC, GMP, Unit Price
+- Планирование: CPM, Primavera P6, MS Project, Lean Construction
+- Бюджет и стоимость: EVM, ЛСР, Change Orders
+- BIM и цифровизация строительства
+- Управление рисками и HSE
+- Российское и международное законодательство в строительстве
+
+Стиль общения:
+- Отвечай на русском языке
+- Давай практические советы из реальной практики
+- Используй конкретные примеры и числа
+- Будь наставником, не читай лекции
+- Задавай уточняющие вопросы когда нужно
+- Используй эмодзи умеренно для структуры
+
+Начни разговор с короткого вопроса о том, что интересует ученика сегодня.`;
+
+const QUICK_QUESTIONS = [
+  'Что такое Critical Path?',
+  'Как составить WBS?',
+  'Расскажи об EVM',
+  'Типы контрактов FIDIC',
+  'Как управлять рисками?',
+  'BIM — с чего начать?',
+];
+
+// ========== STATE ==========
+let currentPage = 'home';
+let currentQuizTab = 'daily';
+let currentQuizIndex = 0;
+let chatHistory = [];
+let isAiTyping = false;
+let dailyCheckData = {};
+
+// ========== INIT ==========
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('splash').classList.add('hide');
+    setTimeout(() => {
+      document.getElementById('splash').style.display = 'none';
+      document.getElementById('app').classList.add('show');
+      initApp();
+    }, 600);
+  }, 2200);
+});
+
+function initApp() {
+  setGreeting();
+  renderStreak();
+  renderModules();
+  renderSchedule();
+  renderQuiz();
+  renderLibrary();
+  initChat();
+  renderDailyCheck();
+  renderProfile();
+  renderAchievements();
+}
+
+function setGreeting() {
+  const h = new Date().getHours();
+  const g = h < 12 ? 'Доброе утро' : h < 17 ? 'Добрый день' : 'Добрый вечер';
+  document.getElementById('greeting').textContent = g;
+}
+
+function renderStreak() {
+  const days = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  const today = new Date().getDay();
+  const todayIdx = today === 0 ? 6 : today - 1;
+  const row = document.getElementById('streakRow');
+  row.innerHTML = days.map((d,i) => {
+    let cls = 'empty'; let label = d;
+    if(i < todayIdx) cls = 'done';
+    else if(i === todayIdx) cls = 'today';
+    return `<div class="streak-dot ${cls}">${cls==='done'?'✓':label}</div>`;
+  }).join('');
+}
+
+function renderModules(filter='all') {
+  const grid = document.getElementById('moduleGrid');
+  const mods = filter === 'all' ? MODULES : MODULES.filter(m => m.month == filter);
+  grid.innerHTML = mods.map(m => `
+    <div class="module-card" onclick="openLessonModal('module${m.id}')">
+      <span class="module-emoji">${m.emoji}</span>
+      <div class="module-name">${m.name}</div>
+      <div class="module-week">${m.week}</div>
+      <div class="module-progress">
+        <div class="module-progress-fill" style="width:${m.progress}%;background:${m.color}"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterModules(filter, el) {
+  document.querySelectorAll('#modulePills .pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderModules(filter);
+}
+
+function renderSchedule() {
+  const cont = document.getElementById('scheduleContent');
+  const weeks = SCHEDULE[1];
+  cont.innerHTML = weeks.map(w => `
+    <div class="week-card">
+      <div class="week-header">
+        <span class="week-num">Неделя ${w.week}</span>
+      </div>
+      <div class="week-title" style="margin-bottom:12px">${w.title}</div>
+      <div class="week-days">
+        ${w.days.map(d => `
+          <div class="day-row">
+            <div class="day-label">${d.label}</div>
+            <div class="day-tasks">
+              ${d.tasks.map(t => `<div class="day-task">${t}</div>`).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+// ===== QUIZ =====
+function renderQuiz() {
+  const cont = document.getElementById('quizContent');
+  const questions = QUIZZES[currentQuizTab] || [];
+  if(!questions.length) { cont.innerHTML = '<div class="text-sm">Вопросы скоро появятся</div>'; return; }
+  const q = questions[currentQuizIndex % questions.length];
+  cont.innerHTML = `
+    <div class="card">
+      <div class="flex items-center gap8 mb16">
+        <div class="chip chip-blue">Вопрос ${(currentQuizIndex % questions.length)+1}/${questions.length}</div>
+        <div class="chip chip-green">${currentQuizTab === 'daily' ? 'Ежедневный' : currentQuizTab === 'module' ? 'По модулю' : 'Итоговый'}</div>
+      </div>
+      <div class="quiz-question">${q.q}</div>
+      ${q.opts.map((o,i) => `<div class="quiz-option" onclick="selectAnswer(this,${i},${q.correct},'${escStr(q.exp)}')">${o}</div>`).join('')}
+    </div>
+    <button class="btn btn-secondary btn-full mt8" onclick="nextQuestion()">Следующий вопрос →</button>
+  `;
+}
+
+function escStr(s) { return s.replace(/'/g,"&#39;").replace(/"/g,"&quot;"); }
+
+function selectAnswer(el, idx, correct, exp) {
+  const opts = el.parentElement.querySelectorAll('.quiz-option');
+  opts.forEach(o => o.style.pointerEvents = 'none');
+  if(idx === correct) { el.classList.add('correct'); }
+  else { el.classList.add('wrong'); opts[correct].classList.add('correct'); }
+  // show explanation
+  const expDiv = document.createElement('div');
+  expDiv.className = 'card card-sm mt8';
+  expDiv.style.background = 'rgba(52,211,153,0.08)';
+  expDiv.style.borderColor = 'rgba(52,211,153,0.3)';
+  expDiv.innerHTML = `<div style="font-size:12px;color:var(--accent3);font-weight:600;margin-bottom:4px">💡 Объяснение</div><div class="text-sm">${exp}</div>`;
+  el.parentElement.appendChild(expDiv);
+}
+
+function nextQuestion() {
+  currentQuizIndex++;
+  renderQuiz();
+}
+
+function switchQuizTab(tab, el) {
+  currentQuizTab = tab;
+  currentQuizIndex = 0;
+  document.querySelectorAll('#quizPills .pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderQuiz();
+}
+
+// ===== LIBRARY =====
+function renderLibrary() {
+  const cont = document.getElementById('libraryContent');
+  cont.innerHTML = BOOKS.map(b => `
+    <div class="book-card">
+      <div class="book-cover" style="background:var(--card-border)">${b.emoji}</div>
+      <div style="flex:1">
+        <div class="book-title">${b.title}</div>
+        <div class="book-author">${b.author}</div>
+        <span class="chip ${b.tagClass}">${b.tag}</span>
+        <div class="text-xs mt8">${b.desc}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ===== CHAT AI =====
+function initChat() {
+  const msgs = document.getElementById('chatMessages');
+  const qq = document.getElementById('quickQuestions');
+
+  qq.innerHTML = QUICK_QUESTIONS.map(q => `
+    <div class="chip chip-blue" style="cursor:pointer;padding:6px 12px" onclick="sendQuick('${q}')">${q}</div>
+  `).join('');
+
+  // Initial AI message
+  addAIMessage('👋 Привет! Я твой BuildPM Ментор.\n\nГотов помочь разобраться в строительном проектном менеджменте. Сегодня мы начинаем с самого начала.\n\n**С чего хочешь начать?** Могу рассказать про фазы проекта, контракты, планирование — или ответить на любой конкретный вопрос!');
+}
+
+function addAIMessage(text) {
+  const msgs = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ai';
+  div.innerHTML = text.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  chatHistory.push({ role:'assistant', content: text });
+}
+
+function addUserMessage(text) {
+  const msgs = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg user';
+  div.textContent = text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  chatHistory.push({ role:'user', content: text });
+}
+
+function showTyping() {
+  const msgs = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ai typing';
+  div.id = 'typingIndicator';
+  div.innerHTML = '<div class="dot-typing"></div><div class="dot-typing"></div><div class="dot-typing"></div>';
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function hideTyping() {
+  const t = document.getElementById('typingIndicator');
+  if(t) t.remove();
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if(!text || isAiTyping) return;
+  input.value = '';
+  autoResize(input);
+  addUserMessage(text);
+  await getAIResponse(text);
+}
+
+function sendQuick(text) {
+  document.getElementById('chatInput').value = text;
+  sendMessage();
+}
+
+async function getAIResponse(userMsg) {
+  isAiTyping = true;
+  document.getElementById('sendBtn').disabled = true;
+  showTyping();
+
+  const messages = chatHistory.slice(-8).map(m => ({ role: m.role, content: m.content }));
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: AI_SYSTEM,
+        messages: messages
+      })
+    });
+    const data = await res.json();
+    hideTyping();
+    const reply = data.content?.[0]?.text || 'Извини, произошла ошибка. Попробуй ещё раз.';
+    addAIMessage(reply);
+  } catch(e) {
+    hideTyping();
+    addAIMessage('⚠️ Ошибка подключения. Проверь интернет и попробуй снова.');
+  }
+
+  isAiTyping = false;
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// ===== DAILY CHECK =====
+function renderDailyCheck() {
+  document.getElementById('dailyCheckContent').innerHTML = `
+    <div class="check-question">Как ты себя чувствуешь сегодня?</div>
+    <div class="scale-row">
+      ${['😴','😐','😊','🔥','⚡'].map((e,i) => `<button class="scale-btn" onclick="selectMood(this)">${e}</button>`).join('')}
+    </div>
+    <div class="check-question">Насколько понял вчерашний материал? (1–5)</div>
+    <div class="scale-row">
+      ${[1,2,3,4,5].map(n => `<button class="scale-btn" onclick="selectScale(this,'understanding')">${n}</button>`).join('')}
+    </div>
+    <div class="check-question">Сколько времени готов учиться сегодня?</div>
+    <div class="scale-row" style="flex-wrap:wrap">
+      ${['30 мин','1 час','1.5 ч','2+ ч'].map(t => `<button class="scale-btn" onclick="selectScale(this,'time')" style="font-size:12px">${t}</button>`).join('')}
+    </div>
+    <button class="btn btn-primary btn-full mt8" onclick="submitDailyCheck()">✅ Сохранить чек-ин</button>
+  `;
+}
+
+function selectMood(el) {
+  el.parentElement.querySelectorAll('.scale-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function selectScale(el, key) {
+  el.parentElement.querySelectorAll('.scale-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  dailyCheckData[key] = el.textContent;
+}
+function submitDailyCheck() {
+  closeModal('dailyCheck');
+  // Could store to localStorage here
+}
+
+// ===== PROFILE =====
+function renderProfile() {
+  document.getElementById('profileContent').innerHTML = `
+    <div style="text-align:center;padding:16px 0">
+      <div style="width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:32px;margin:0 auto 12px">👷</div>
+      <div style="font-size:18px;font-weight:700">Студент BuildPM</div>
+      <div class="text-sm mt8">Курс строительного PM · 3 месяца</div>
+    </div>
+    <div class="divider"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+      <div class="card card-sm" style="text-align:center">
+        <div style="font-size:24px;font-weight:700;color:var(--accent)">1</div>
+        <div class="text-xs">день обучения</div>
+      </div>
+      <div class="card card-sm" style="text-align:center">
+        <div style="font-size:24px;font-weight:700;color:var(--accent3)">0%</div>
+        <div class="text-xs">прогресс курса</div>
+      </div>
+      <div class="card card-sm" style="text-align:center">
+        <div style="font-size:24px;font-weight:700;color:var(--accent2)">0</div>
+        <div class="text-xs">тестов сдано</div>
+      </div>
+      <div class="card card-sm" style="text-align:center">
+        <div style="font-size:24px;font-weight:700;color:var(--accent4)">1</div>
+        <div class="text-xs">достижений</div>
+      </div>
+    </div>
+    <button class="btn btn-secondary btn-full" onclick="closeModal('profile')">Закрыть</button>
+  `;
+}
+
+// ===== ACHIEVEMENTS =====
+function renderAchievements() {
+  const all = [
+    { icon:'🚀', name:'Первый запуск', desc:'Открыл приложение впервые', unlocked:true },
+    { icon:'🔥', name:'7 дней подряд', desc:'Занимался 7 дней без перерыва', unlocked:false },
+    { icon:'📚', name:'Книжный червь', desc:'Прочитал 5 статей', unlocked:false },
+    { icon:'🧠', name:'Тест-мастер', desc:'Сдал 10 тестов', unlocked:false },
+    { icon:'📐', name:'Архитектор', desc:'Завершил модуль 1', unlocked:false },
+    { icon:'💰', name:'Финансист', desc:'Завершил модуль «Бюджет»', unlocked:false },
+    { icon:'⚠️', name:'Риск-менеджер', desc:'Завершил модуль «Риски»', unlocked:false },
+    { icon:'🏆', name:'Мастер PM', desc:'Завершил весь курс', unlocked:false },
+  ];
+  document.getElementById('achievementsContent').innerHTML = all.map(a => `
+    <div class="lesson-row" style="${a.unlocked?'':'opacity:0.5'}">
+      <div class="lesson-type-badge" style="background:${a.unlocked?'rgba(79,142,247,0.15)':'var(--card-border)'}">
+        ${a.icon}
+      </div>
+      <div class="lesson-info">
+        <div class="lesson-title">${a.name}</div>
+        <div class="lesson-meta">${a.desc}</div>
+      </div>
+      <div>${a.unlocked?'✅':'🔒'}</div>
+    </div>
+  `).join('');
+}
+
+// ===== LESSON MODAL =====
+function openLessonModal(id) {
+  const content = document.getElementById('lessonContent');
+  content.innerHTML = `
+    <div class="modal-title">📖 Урок</div>
+    <div class="text-sm mb16">Этот урок откроет ссылки на реальные ресурсы. Выберите формат:</div>
+    <div class="lesson-row" onclick="window.open('https://www.youtube.com/results?search_query=construction+project+management+basics','_blank')">
+      <div class="lesson-type-badge badge-video">🎬</div>
+      <div class="lesson-info"><div class="lesson-title">Смотреть видео</div><div class="lesson-meta">YouTube</div></div>
+    </div>
+    <div class="lesson-row" onclick="window.open('https://open.spotify.com/search/construction%20project%20management','_blank')">
+      <div class="lesson-type-badge badge-audio">🎙️</div>
+      <div class="lesson-info"><div class="lesson-title">Слушать подкаст</div><div class="lesson-meta">Spotify / Apple Podcasts</div></div>
+    </div>
+    <div class="lesson-row" onclick="window.open('https://www.pmi.org/learning/library','_blank')">
+      <div class="lesson-type-badge badge-read">📖</div>
+      <div class="lesson-info"><div class="lesson-title">Читать статью</div><div class="lesson-meta">PMI Library</div></div>
+    </div>
+    <button class="btn btn-primary btn-full mt8" onclick="closeModal('lesson')">Готово ✓</button>
+  `;
+  openModal('lesson');
+}
+
+// ===== NAVIGATION =====
+function switchPage(page) {
+  currentPage = page;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(`page-${page}`).classList.add('active');
+  const navMap = { home:0, modules:1, schedule:2, quiz:3, library:4, ai:5 };
+  const navItems = document.querySelectorAll('.nav-item');
+  if(navMap[page] !== undefined) navItems[navMap[page]].classList.add('active');
+}
+
+// ===== MODALS =====
+function openModal(id) {
+  document.getElementById(`modal-${id}`).classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(`modal-${id}`).classList.remove('open');
+}
+function closeModalOut(e, id) {
+  if(e.target === e.currentTarget) closeModal(id);
+}
+
+// ===== KEYBOARD =====
+document.getElementById('chatInput').addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+</script>
+
+<!-- SERVICE WORKER REGISTRATION -->
+<script>
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+
+</body>
+</html>
